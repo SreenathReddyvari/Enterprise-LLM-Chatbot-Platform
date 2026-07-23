@@ -1,0 +1,40 @@
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "27020:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: uvicorn src.api.app:app --host 0.0.0.0 --port 8060
+    ports:
+      - "8060:8060"
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      USE_MOCK_DB: "false"
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    env_file:
+      - ../.env
+    depends_on:
+      - mongo
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: streamlit run src/dashboard/streamlit_app.py --server.port 8506 --server.address 0.0.0.0
+    ports:
+      - "8506:8506"
+    environment:
+      API_BASE_URL: http://api:8060
+    env_file:
+      - ../.env
+    depends_on:
+      - api
+
+volumes:
+  mongo_data:
