@@ -55,6 +55,28 @@ ollama serve
 ollama pull llama3.2:3b
 ```
 
+**If `ollama pull` hangs / fails with `context deadline exceeded`:** some networks (and some corporate-managed devices, regardless of network) block the certificate-revocation check Ollama's registry pull relies on. Confirm with:
+
+```powershell
+curl.exe -sS https://registry.ollama.ai/v2/
+```
+
+If that errors with `CRYPT_E_NO_REVOCATION_CHECK`, use the local-import fallback instead — it downloads the model over plain HTTPS via Python (which doesn't do that revocation check) and imports it into Ollama directly, without ever contacting the registry:
+
+```bash
+python -c "
+import requests
+url = 'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf'
+r = requests.get(url, stream=True, timeout=30)
+with open('models/llama-3.2-3b-instruct-q4_k_m.gguf', 'wb') as f:
+    for chunk in r.iter_content(chunk_size=1024*1024):
+        f.write(chunk)
+"
+ollama create llama3.2-local -f models/Modelfile
+```
+
+Then set `OLLAMA_MODEL=llama3.2-local` in `.env` (already the default in `.env.example` on this machine).
+
 ### Run the API
 
 ```bash
@@ -101,4 +123,4 @@ Runs MongoDB, the API (port 8060), and the dashboard (port 8506). Ollama itself 
 
 ## Known environment limitation
 
-On this development machine, `ollama pull` fails due to the corporate network blocking TLS certificate-revocation checks (not a code issue). Pull models from a network without that restriction, then everything works unchanged.
+On this development machine, `ollama pull` fails due to TLS certificate-revocation checking being blocked at the device level (confirmed to persist across networks, including home wifi — not a code issue). Worked around via the local-import fallback documented above (`models/Modelfile` + a plain-HTTPS Python download), which imports the model into Ollama without ever contacting the registry.
